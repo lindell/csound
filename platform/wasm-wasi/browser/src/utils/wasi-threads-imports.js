@@ -16,9 +16,18 @@ const ENOTSUP = 58;
 const EAGAIN = 6;
 const MAX_OUTPUT = 16000;
 
-const clockOriginNow = () => globalThis.performance?.timeOrigin ?? 0;
+const hasPerformanceNow = () => typeof globalThis.performance?.now === "function";
+let derivedTimeOrigin;
+// AudioWorklets may expose performance.now() without performance.timeOrigin.
+const timeOrigin = () => {
+  const origin = globalThis.performance.timeOrigin;
+  if (typeof origin === "number") return origin;
+  derivedTimeOrigin ??= Date.now() - globalThis.performance.now();
+  return derivedTimeOrigin;
+};
+const clockOriginNow = () => (hasPerformanceNow() ? timeOrigin() : 0);
 const monotonicMilliseconds = (clockOrigin) => {
-  if (globalThis.performance) return performance.timeOrigin + performance.now() - clockOrigin;
+  if (hasPerformanceNow()) return timeOrigin() + globalThis.performance.now() - clockOrigin;
   // AudioWorklet exposes its sample clock, but has no performance object.
   return typeof globalThis["currentTime"] === "number"
     ? globalThis["currentTime"] * 1000
